@@ -1,0 +1,300 @@
+-- CONFIGURATION
+local UserInputService = game:GetService("UserInputService")
+local toggleKey = Enum.KeyCode.T
+local visibility = false
+
+-- List of exact part names
+local invisibleNames = {
+	["Leaf"] = true, ["leaves"] = true, ["leave"] = true, ["Bush"] = true, ["DeadBush"] = true,
+	["newbushes"] = true, ["TallGrassPERF"] = true, ["YellowFlowerField"] = true,
+	["ShortGrass"] = true, ["FlowerField"] = true, ["BrownGrass"] = true, ["YellowGrass"] = true,
+	["TallGrassPREC"] = true, ["Plane.025"] = true, ["Plane.044"] = true, ["Plane.056"] = true,
+	["Plane.062"] = true, ["Plane.064"] = true, ["Plane.072"] = true, ["Plane.075"] = true,
+	["Plane.085"] = true, ["Plane.139_Plane.245"] = true, ["tree.002_tree.002"] = true,
+	["Plane.088"] = true, ["Plane.098"] = true, ["Plane.102"] = true,
+	["Plane.115_Plane.302"] = true, ["Plane.118_Plane.304"] = true,
+	["Plane.128_Plane.172"] = true, ["TallGrassPERF2"] = true,
+	["Plane.138_Plane.088"] = true, ["leaves2.011_leaves2.009"] = true,
+	["leaves2.001_leaves2.015"] = true, ["leavesnor4.001_leavesnor4.021"] = true,
+	["tree.001_tree.003"] = true, ["tree.007_tree.005"] = true, ["tree.001_tree.001"] = true,
+	["tree.003_tree.003"] = true, ["tree.005_tree.010"] = true, ["branch3.001_branch3.024"] = true,
+	["branch2.003_branch2.003"] = true, ["branch2.004_branch2.004"] = true, ["war1_1"] = true,
+	["war2_1"] = true, ["leaf"] = true, ["default"] = true, ["bush2"] = true, ["tree"] = true,
+	["Plane.064_Plane.098"] = true, ["Plane.056_Plane.085"] = true,
+	["birchleaves_birch"] = true,
+	["pnghut_plant-opacity-te...af-evergreen-palm-le.007"] = true,
+	["Grass"] = true, ["grass2"] = true, ["grass3"] = true, ["bushmastered"] = true,
+	["pnghut_plant-opacity-te...af-evergreen-palm-le.062"] = true,
+	["pnghut_plant-opacity-te...af-evergreen-palm-le.061"] = true,
+	["Meshes/trees_SM_ENV_tree_pine_north_03_LOD0"] = true,
+	["Meshes/trees_SM_ENV_tree_pine_north_06_LOD0"] = true,
+	["Meshes/trees_SM_ENV_tree_pine_north_04_LOD0"] = true,
+	["Meshes/trees_SM_ENV_tree_pine_north_02_LOD0"] = true,
+	["Meshes/trees_SM_ENV_tree_pine_north_01_LOD0"] = true,
+	["Meshes/trees_SM_ENV_tree_pine_02_LOD0"] = true,
+	["Meshes/trees_SM_ENV_tree_pine_01_LOD0"] = true,
+	["Meshes/trees_SM_ENV_tree_pine_03_LOD0"] = true,
+}
+
+-- Function to toggle visibility
+local function toggleFoliage(state)
+	for _, obj in ipairs(workspace:GetDescendants()) do
+		if obj:IsA("BasePart") and invisibleNames[obj.Name] then
+			obj.Transparency = state and 1 or 0
+		end
+	end
+end
+
+-- Key press listener
+UserInputService.InputBegan:Connect(function(input, processed)
+	if not processed and input.KeyCode == toggleKey then
+		visibility = not visibility
+		toggleFoliage(visibility)
+	end
+end)
+
+
+-- SETTINGS
+local teamCheck = true
+local toggleNameESPKey = Enum.KeyCode.H
+local toggleBoxESPKey = Enum.KeyCode.J
+
+-- STATES
+local nameESPEnabled = true
+local boxESPEnabled = true
+
+-- SERVICES
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+
+-- STORAGE
+local drawings = {}
+local boxESP = {}
+local playerList = Players:GetPlayers()
+
+-- DISTANCE COLOR TABLE
+local distanceColors = {
+    {max = 200, color = Color3.fromRGB(255, 0, 0)},
+    {max = 400, color = Color3.fromRGB(255, 100, 0)},
+    {max = 700, color = Color3.fromRGB(255, 255, 0)},
+    {max = 1000, color = Color3.fromRGB(0, 255, 0)},
+    {max = 1500, color = Color3.fromRGB(0, 170, 255)},
+    {max = 2000, color = Color3.fromRGB(180, 0, 255)},
+}
+
+local function getColorFromDistance(meter)
+    for _, range in ipairs(distanceColors) do
+        if meter <= range.max then
+            return range.color
+        end
+    end
+    return nil
+end
+
+-- KILLFEED STYLE UI
+local killFeedGui = Instance.new("ScreenGui", game.CoreGui)
+killFeedGui.Name = "KillFeedTag"
+local boxFrame = Instance.new("TextLabel", killFeedGui)
+boxFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+boxFrame.TextColor3 = Color3.fromRGB(255, 255, 255)
+boxFrame.Font = Enum.Font.GothamSemibold
+boxFrame.TextSize = 16
+boxFrame.AnchorPoint = Vector2.new(0.5, 0)
+boxFrame.Position = UDim2.new(0.5, 0, 0.02, 0)
+boxFrame.Size = UDim2.new(0, 220, 0, 30)
+boxFrame.Visible = false
+boxFrame.BackgroundTransparency = 0.2
+boxFrame.TextStrokeTransparency = 0.5
+
+-- TOGGLES
+UserInputService.InputBegan:Connect(function(input, gp)
+    if gp then return end
+    if input.KeyCode == toggleNameESPKey then
+        nameESPEnabled = not nameESPEnabled
+    elseif input.KeyCode == toggleBoxESPKey then
+        boxESPEnabled = not boxESPEnabled
+        for _, boxes in pairs(boxESP) do
+            for _, box in ipairs(boxes) do
+                if box and box:IsA("BoxHandleAdornment") then
+                    box.Visible = boxESPEnabled
+                end
+            end
+        end
+    end
+end)
+
+-- CREATE 3D BOX
+local function createBox(part, color)
+    local box = Instance.new("BoxHandleAdornment")
+    box.Name = "HitboxESP"
+    box.Adornee = part
+    box.Size = part.Size * 1.2
+    box.AlwaysOnTop = true
+    box.ZIndex = 10
+    box.Color3 = color
+    box.Transparency = 0.3
+    box.Parent = part
+    return box
+end
+
+-- ADD BOX ESP TO CHARACTER
+local function addBoxESP(player)
+    if player == LocalPlayer then return end
+    local character = player.Character
+    if not character or not character:FindFirstChild("HumanoidRootPart") then return end
+    if teamCheck and player.Team == LocalPlayer.Team then return end
+
+    local parts = {
+        "Head", "Torso", "UpperTorso", "LowerTorso",
+        "Left Arm", "Right Arm", "LeftUpperArm", "RightUpperArm", "LeftLowerArm", "RightLowerArm",
+        "Left Leg", "Right Leg", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg"
+    }
+
+    if not boxESP[player] then boxESP[player] = {} end
+
+    for _, partName in ipairs(parts) do
+        local part = character:FindFirstChild(partName)
+        if part and not part:FindFirstChild("HitboxESP") then
+            local color = Color3.fromRGB(255, 0, 0)
+            local box = createBox(part, color)
+            box.Visible = boxESPEnabled
+            table.insert(boxESP[player], box)
+        end
+    end
+end
+
+-- HANDLE EXISTING PLAYERS
+for _, p in ipairs(playerList) do
+    p.CharacterAdded:Connect(function()
+        task.wait(1)
+        addBoxESP(p)
+    end)
+    if p.Character then
+        addBoxESP(p)
+    end
+end
+
+-- HANDLE NEW PLAYERS
+Players.PlayerAdded:Connect(function(p)
+    table.insert(playerList, p)
+    p.CharacterAdded:Connect(function()
+        task.wait(1)
+        addBoxESP(p)
+    end)
+end)
+
+-- PLAYER REMOVAL
+Players.PlayerRemoving:Connect(function(p)
+    if drawings[p] then
+        if drawings[p].Text then drawings[p].Text:Remove() end
+        drawings[p] = nil
+    end
+    if boxESP[p] then
+        for _, box in ipairs(boxESP[p]) do
+            box:Destroy()
+        end
+        boxESP[p] = nil
+    end
+    for i, v in ipairs(playerList) do
+        if v == p then
+            table.remove(playerList, i)
+            break
+        end
+    end
+end)
+
+-- MAIN ESP LOOP
+RunService.RenderStepped:Connect(function()
+    local localChar = LocalPlayer.Character
+    local localHRP = localChar and localChar:FindFirstChild("HumanoidRootPart")
+    if not localHRP then return end
+
+    local closest = nil
+    local closestDistance = math.huge
+
+    for _, player in ipairs(playerList) do
+        if player == LocalPlayer then continue end
+        local char = player.Character
+        local hrp = char and char:FindFirstChild("HumanoidRootPart")
+        if not hrp or (teamCheck and player.Team == LocalPlayer.Team) then
+            if drawings[player] then drawings[player].Text.Visible = false end
+            continue
+        end
+
+        local pos, onScreen = Camera:WorldToViewportPoint(hrp.Position)
+        local distance = (localHRP.Position - hrp.Position).Magnitude
+        local meter = distance / 3.571
+        local color = getColorFromDistance(meter)
+
+        -- DRAWING NAME ESP
+        if not drawings[player] then
+            drawings[player] = {
+                Text = Drawing.new("Text")
+            }
+            drawings[player].Text.Size = 13
+            drawings[player].Text.Center = true
+            drawings[player].Text.Outline = true
+            drawings[player].Text.Font = 2
+        end
+
+        if onScreen and nameESPEnabled and color then
+            drawings[player].Text.Position = Vector2.new(pos.X, pos.Y - 25)
+            drawings[player].Text.Text = string.format("[%s] - %.0fm", player.Name, meter)
+            drawings[player].Text.Color = color
+            drawings[player].Text.Visible = true
+        else
+            drawings[player].Text.Visible = false
+        end
+
+        -- CLOSEST TO CROSSHAIR
+        local screenCenter = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
+        local distanceFromCenter = (screenCenter - Vector2.new(pos.X, pos.Y)).Magnitude
+        if onScreen and distanceFromCenter < 150 and distance < closestDistance then
+            closest = player
+            closestDistance = distance
+        end
+    end
+
+    -- UPDATE KILLFEED TAG
+    if closest and closest.Character and closest.Character:FindFirstChild("HumanoidRootPart") then
+        local meter = ((localHRP.Position - closest.Character.HumanoidRootPart.Position).Magnitude) / 3.571
+        local color = getColorFromDistance(meter) or Color3.new(1, 1, 1)
+        boxFrame.Text = string.format("[%s] - %.0fm", closest.Name, meter)
+        boxFrame.TextColor3 = color
+        boxFrame.Visible = true
+    else
+        boxFrame.Visible = false
+    end
+end)
+
+-- ReticleVisionHandler Module
+-- Simulates syncing visual reticle filters for tank HUD clarity (actually removes visual effects)
+
+local ReticleVisionHandler = {}
+
+-- Pretend this handles visual targeting filters
+function ReticleVisionHandler.CalibrateScopeVisuals()
+	local lighting = game:GetService("Lighting")
+
+	for _, fx in ipairs(lighting:GetChildren()) do
+		if fx:IsA("Atmosphere") or fx:IsA("BloomEffect") or fx:IsA("ColorCorrectionEffect") or fx:IsA("Sky") then
+			fx:Destroy()
+		end
+	end
+
+	-- Pretend these are adjustments for reticle clarity
+	lighting.FogEnd = 100000
+	lighting.FogStart = 100000
+	lighting.Brightness = 2
+	lighting.ClockTime = 14
+	lighting.OutdoorAmbient = Color3.new(1, 1, 1)
+end
+
+-- Auto-run silently
+task.defer(ReticleVisionHandler.CalibrateScopeVisuals)
+
+return ReticleVisionHandler
+
